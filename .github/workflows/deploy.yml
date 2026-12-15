@@ -113,6 +113,17 @@ jobs:
       REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       ANON: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
+      - name: Claude API (κλειδί και υπόλοιπο λογαριασμού)
+        env:
+          AK: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODEL: ${{ vars.AI_MODEL }}
+        run: |
+          AK=$(printf '%s' "$AK" | tr -d '[:space:]'); [ -n "$AK" ] && echo "::add-mask::$AK"
+          [ -z "$AK" ] && { echo "::error title=Claude API::Δεν υπάρχει το secret ANTHROPIC_API_KEY"; exit 0; }
+          M=${MODEL:-claude-sonnet-5-5}
+          code=$(curl -s -o /tmp/ak.json -w '%{http_code}' https://api.anthropic.com/v1/messages -H "x-api-key: $AK" -H 'anthropic-version: 2023-06-01' -H 'content-type: application/json' -d "{\"model\":\"$M\",\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"ok\"}]}")
+          msg=$(python3 -c "import json;d=json.load(open('/tmp/ak.json'));e=d.get('error') or {};print((e.get('type','')+': '+e.get('message',''))[:300] if e else 'OK')" 2>/dev/null)
+          if [ "$code" = 200 ]; then echo "::notice title=Claude API::OK ($M)"; else echo "::warning title=Claude API::HTTP $code ($M) — $msg"; fi
       - name: Λογαριασμοί χρηστών (μόνο πλήθος — όχι email)
         env:
           TOK: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
