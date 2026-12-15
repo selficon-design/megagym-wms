@@ -19,6 +19,11 @@ Deno.serve(handler(async req => {
   };
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json();
-  if (!r.ok) return fail((j.error && j.error.message) || 'Σφάλμα του Claude API.', r.status === 429 ? 429 : 502);
+  if (!r.ok) {
+    const m = (j.error && j.error.message) || '';
+    if (/credit balance|billing|purchase credits/i.test(m)) return fail('Το AI σταμάτησε: τελείωσε το υπόλοιπο (credits) του λογαριασμού Claude API. Ο Administrator το ανανεώνει στο console.anthropic.com → Plans & Billing.', 402);
+    if (r.status === 401) return fail('Το κλειδί του Claude API δεν ισχύει. Ο Administrator βάζει νέο κλειδί στα GitHub Secrets (ANTHROPIC_API_KEY).', 502);
+    return fail(m || 'Σφάλμα του Claude API.', r.status === 429 ? 429 : 502);
+  }
   return json(j);
 }));
